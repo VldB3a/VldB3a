@@ -1,0 +1,141 @@
+# =============================================================================
+# Solana Meme Bot — Configuration
+# Tous les paramètres sont ici. Aucun magic number dans le code.
+# Les valeurs ${VAR} sont résolues depuis l'environnement / .env
+# =============================================================================
+
+# --- RPC & Réseau -----------------------------------------------------------
+rpc:
+  helius_rpc_url: "${HELIUS_RPC_URL}"       # https://mainnet.helius-rpc.com/?api-key=...
+  helius_ws_url: "${HELIUS_WS_URL}"         # wss://mainnet.helius-rpc.com/?api-key=...
+  request_timeout: 30          # secondes
+  max_retries: 5
+  backoff_base: 2.0            # base pour backoff exponentiel (secondes)
+  backoff_max: 60.0            # plafond entre deux tentatives (secondes)
+  backoff_jitter: true         # ajouter du jitter pour éviter les thundering herds
+
+# --- Scanner ----------------------------------------------------------------
+scanner:
+  # Filtres initiaux sur les nouveaux pools
+  min_liquidity_usd: 10000     # $10k minimum de liquidité
+  max_pool_age_seconds: 300    # Ignorer les pools de plus de 5 minutes
+
+  # Adresses des programmes surveillés
+  raydium_amm_v4_program: "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8"
+  pump_fun_program:        "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
+  token_program:           "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+  associated_token_program: "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJe1bRS"
+
+  # Helius WebSocket
+  ws_ping_interval: 20         # secondes entre les pings WebSocket
+  ws_reconnect_delay: 5        # délai avant reconnexion (secondes)
+  ws_max_reconnects: 0         # 0 = illimité
+
+  # Pump.fun polling
+  pumpfun_api_base: "https://frontend-api.pump.fun"
+  pumpfun_poll_interval: 10    # secondes entre les polls
+  pumpfun_tokens_per_page: 50  # tokens récupérés par requête
+
+  # Raydium RPC polling (fallback si WS manque un event)
+  raydium_poll_interval: 15    # secondes
+
+  # Rate limits (requêtes/seconde par provider)
+  rate_limit_helius_rps: 10
+  rate_limit_pumpfun_rps: 2
+  rate_limit_default_rps: 5
+
+# --- Analyse / Anti-Rug (phase 2 — valeurs de référence) --------------------
+analysis:
+  # Checks bloquants (true = bloquer si l'on ne peut pas vérifier)
+  require_mint_authority_revoked: true
+  require_freeze_authority_revoked: true
+  require_lp_burned_or_locked: true
+
+  # Distribution
+  max_top10_holders_pct: 50.0  # Bloquer si les 10 premiers > 50 %
+  warn_top10_holders_pct: 30.0 # Avertir si > 30 %
+  max_dev_wallet_pct: 10.0     # Bloquer si le wallet dev > 10 %
+  min_unique_holders: 50       # Minimum de holders distincts
+
+  # Liquidité
+  min_liquidity_usd: 10000
+  min_liq_to_mcap_ratio: 0.05  # 5 % minimum
+
+  # Score de sécurité
+  min_safety_score: 70         # 0–100, bloquer si inférieur
+
+  # Poids du scoring (doivent totaliser 100)
+  scoring_weights:
+    on_chain:     40
+    honeypot:     30
+    distribution: 15
+    liquidity:    10
+    behavioral:    5
+
+# --- Trading ----------------------------------------------------------------
+trading:
+  # Entrée
+  min_safety_score: 70
+  max_slippage_bps: 300        # 3 % de slippage maximum
+  priority_fee_lamports: 10000 # frais de priorité par défaut
+
+  # Jupiter API
+  jupiter_api_base: "https://quote-api.jup.ag/v6"
+
+  # Sortie
+  stop_loss_pct: -30.0         # Stop dur à -30 %
+
+  take_profits:
+    - multiplier: 2.0          # 2× → vendre 50 %
+      sell_pct:   50.0
+    - multiplier: 5.0          # 5× → vendre 25 %
+      sell_pct:   25.0
+    - multiplier: 10.0         # 10× → passer en trailing stop
+      sell_pct:   0.0          # 0 = ne pas vendre, activer le trailing
+
+  trailing_stop_pct: 20.0      # 20 % sous le plus haut
+
+  # Monitoring des positions ouvertes
+  position_recheck_interval: 30  # secondes
+
+# --- Risk Manager -----------------------------------------------------------
+risk:
+  max_positions: 5             # nombre max de positions simultanées
+  position_size_pct: 3.0       # % du portefeuille par position
+  max_exposure_pct: 15.0       # exposition totale max (% du portefeuille)
+
+  # Circuit breaker
+  max_consecutive_losses: 3    # arrêt après N pertes de suite
+  max_daily_drawdown_pct: 10.0 # arrêt si drawdown jour > 10 %
+
+  # Blacklist
+  blacklist_auto_rug_devs: true  # ajouter automatiquement les devs ruggers
+
+# --- Logging ----------------------------------------------------------------
+logging:
+  level: "INFO"                # DEBUG | INFO | WARNING | ERROR
+  file: "logs/bot.log"
+  max_bytes: 10485760          # 10 MB par fichier
+  backup_count: 5
+  format: "json"               # json | text
+
+# --- Base de données --------------------------------------------------------
+database:
+  path: "data/trading_bot.db"
+  pool_size: 5                 # connexions simultanées max
+  echo_sql: false              # true pour déboguer les requêtes SQL
+
+# --- Telegram (optionnel) ---------------------------------------------------
+telegram:
+  enabled: false               # activer via .env : TELEGRAM_ENABLED=true
+  # token et chat_id dans .env : TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+  notify_on_new_token: true
+  notify_on_entry: true
+  notify_on_exit: true
+  notify_on_rug_detected: true
+  notify_on_circuit_break: true
+
+# --- Paper Trading ----------------------------------------------------------
+paper_trading:
+  initial_balance_sol: 10.0   # SOL virtuel pour le paper trading
+  sol_price_usd: 150.0        # prix SOL approximatif (mis à jour dynamiquement)

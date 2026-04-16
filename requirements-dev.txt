@@ -1,0 +1,12 @@
+# =============================================================================
+# Dépendances de développement (tests, linting)
+# =============================================================================
+-r requirements.txt
+
+pytest==8.2.0
+pytest-asyncio==0.23.7
+pytest-mock==3.14.0
+respx==0.21.1          # mock httpx dans les tests
+freezegun==1.5.0       # mock datetime (tests trailing stop)
+black==24.4.2
+ruff==0.4.4
